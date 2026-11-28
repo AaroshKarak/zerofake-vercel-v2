@@ -451,8 +451,9 @@
         src.connect(offline.destination);
         src.start(0);
         const rendered = await offline.startRendering();
-        const wavBlob = encodeWavFromFloat32(rendered.getChannelData(0), targetSr);
-        return { blob: wavBlob, mimeType: "audio/wav" };
+        const samples = rendered.getChannelData(0);
+        const wavBlob = encodeWavFromFloat32(samples, targetSr);
+        return { blob: wavBlob, mimeType: "audio/wav", languageSamples: new Float32Array(samples) };
       } catch {
         return { blob, mimeType: blob.type || "application/octet-stream" };
       } finally {
@@ -512,9 +513,12 @@
 
         languageStarted = true;
         import("/language-detection.js")
-          .then(({ detectSpokenLanguage }) => detectSpokenLanguage(prepared.blob))
+          .then(({ detectSpokenLanguage }) => detectSpokenLanguage(prepared.blob, prepared.languageSamples))
           .then(label => renderDetectedLanguage(label || "Unavailable", languageCheck))
-          .catch(() => renderDetectedLanguage("Unavailable", languageCheck));
+          .catch(error => {
+            console.warn("ZeroFake language detection:", error);
+            renderDetectedLanguage("Unavailable", languageCheck);
+          });
 
         const audioBase64 = await blobToBase64(prepared.blob);
         if (currentBlob !== blob) return;

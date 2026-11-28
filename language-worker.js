@@ -42,8 +42,9 @@ self.onmessage = async ({ data: { id, samples } }) => {
         label = names.of(code) ?? null;
       }
     }
-  } catch {
-    // Language detection is optional and never blocks the voice verdict.
+  } catch (error) {
+    self.postMessage({ id, label, error: String(error) });
+    return;
   }
   self.postMessage({ id, label });
 };

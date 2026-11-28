@@ -17,24 +17,27 @@ function resetWorker() {
 function getWorker() {
   if (!worker) {
     worker = new Worker(new URL("./language-worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = ({ data: { id, label } }) => {
+    worker.onmessage = ({ data: { id, label, error } }) => {
       const request = pending.get(id);
       if (!request) return;
       clearTimeout(request.timer);
       pending.delete(id);
+      if (error) console.warn("ZeroFake language model:", error);
       request.resolve(label);
     };
-    worker.onerror = resetWorker;
+    worker.onerror = event => {
+      console.warn("ZeroFake language worker:", event.message);
+      resetWorker();
+    };
     worker.onmessageerror = resetWorker;
   }
   return worker;
 }
 
-export async function detectSpokenLanguage(blob) {
+async function decodeSamples(blob) {
   const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE);
   const audio = await decoder.decodeAudioData(await blob.arrayBuffer());
   const samples = new Float32Array(Math.min(audio.length, MAX_SAMPLES));
-  if (samples.length < SAMPLE_RATE) return null;
 
   for (let channel = 0; channel < audio.numberOfChannels; channel++) {
     const data = audio.getChannelData(channel);
@@ -42,7 +45,12 @@ export async function detectSpokenLanguage(blob) {
       samples[i] += data[i] / audio.numberOfChannels;
     }
   }
+  return samples;
+}
 
+export async function detectSpokenLanguage(blob, preparedSamples) {
+  const samples = preparedSamples ?? await decodeSamples(blob);
+  if (samples.length < SAMPLE_RATE) return null;
   const meanSquare = samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length;
   if (meanSquare < 0.000001) return null;
 
