@@ -71,13 +71,14 @@ Rules:
 export function createDetectHandler({ fetchImpl = globalThis.fetch, env = process.env } = {}) {
   return async function handler(req, res) {
     const model = env.GEMINI_MODEL || DEFAULT_MODEL;
+    const apiKey = env.GEMINI_API_KEY?.trim() || env.GEMINI_API_KEY1?.trim();
 
     // Health check: GET /api/detect
     if (req.method === "GET") {
       return res.status(200).json({
         status: "ok",
         service: "ZeroFake Serverless Detector",
-        apiKeyConfigured: Boolean(env.GEMINI_API_KEY),
+        apiKeyConfigured: Boolean(apiKey),
         model
       });
     }
@@ -89,7 +90,6 @@ export function createDetectHandler({ fetchImpl = globalThis.fetch, env = proces
       return res.status(405).json({ error: "Method not allowed" });
     }
 
-    const apiKey = env.GEMINI_API_KEY;
     if (!apiKey) {
       return res.status(503).json({
         error: "GEMINI_API_KEY is not configured in Vercel Environment Variables."
