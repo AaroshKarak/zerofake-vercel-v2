@@ -1,54 +1,21 @@
-# ZeroFake — Final Vercel Package (with TDD Test Suite)
+# ZeroFake
 
-A clean, production-ready web app that detects whether an audio clip is a **HUMAN VOICE** or an **AI VOICE** across 10+ Indian vernacular languages, backed by a hidden Vercel Serverless Function (`api/detect.js`) and a zero-dependency Node.js TDD test suite.
+ZeroFake analyzes voice notes, call recordings, and microphone clips for synthetic speech. Its Vercel function sends audio to the Detectif.ai Aletheia API and returns a verdict and synthetic voice score.
 
-## Files Included
-- `index.html` — Single-column frontend with audio upload, live mic recording, automatic 16 kHz WAV compression, and one-click Human/AI test samples.
-- `api/detect.js` — Hidden Vercel Serverless Function (`GET` health check + `POST` voice detection via Gemini API; keeps `GEMINI_API_KEY` server-side).
-- `tests/detect.test.js` — 10 automated unit/integration tests using Node's built-in `node:test` runner (no `npm install` needed).
-- `package.json` & `vercel.json` — Zero-dependency ESM config (`Node >= 20`, 30s function timeout).
-- `.env.example` & `.gitignore` — Environment template and Git ignore rules.
+## Configure the API
 
-## 1. Run TDD Tests Locally (Zero Dependencies)
-Make sure Node.js 20+ is installed, then run:
-```bash
-npm test
-```
-All 10 tests validate health checks, HTTP method guards, missing API keys, payload size limits, mocked Human/AI Gemini responses, scam alert parsing, and error forwarding without making live API calls.
+Create an API key with the `deepfake:detect` scope in the [Detectif.ai dashboard](https://platform.detectif.ai/). Save it as `DETECTIF_API_KEY` in the Vercel project's **Environment Variables** settings. Add it to **Production** for the public site and to **Preview** if you want audio checks on preview deployments. Redeploy after updating the variable.
 
-## 2. Test Locally with Vercel Dev (Optional)
-1. Copy `.env.example` to `.env.local` and add your `GEMINI_API_KEY`.
-2. Run:
-```bash
-npx vercel dev
-```
-3. Open `http://localhost:3000`.
+To deploy a new project, import the GitHub repository in [Vercel](https://vercel.com/new), use the **Other** framework preset, add the environment variable, and click **Deploy**.
 
-## 3. Deploy to Vercel (2 Minutes)
+## Run locally
 
-### Option A: GitHub + Vercel Dashboard
-1. Push the unzipped folder contents to a GitHub repository.
-2. Open https://vercel.com/new and import your repository.
-3. Keep **Framework Preset** as **Other**.
-4. Under **Environment Variables**, add:
-   - **Key:** `GEMINI_API_KEY`
-   - **Value:** Your API key from https://aistudio.google.com/apikey
-   - *(Optional)* **Key:** `GEMINI_MODEL` → `gemini-3.5-flash-lite` (default) or `gemini-4-hydrogen`
-5. Click **Deploy**.
+Use Node.js 20 or later. Run the automated tests with `npm test`. To test the site locally with a live key, copy `.env.example` to `.env.local`, set `DETECTIF_API_KEY`, and run `npx vercel dev`. Open `http://localhost:3000`.
 
-### Option B: Vercel CLI
-```bash
-npx vercel --prod
-```
-Then add `GEMINI_API_KEY` in **Vercel Dashboard → Settings → Environment Variables** and redeploy (`npx vercel --prod`).
+## Verify a deployment
 
-## 4. Verify Live Deployment
-Visit `https://<your-domain>.vercel.app/api/detect` in your browser:
-```json
-{
-  "status": "ok",
-  "service": "ZeroFake Serverless Detector",
-  "apiKeyConfigured": true,
-  "model": "gemini-3.5-flash-lite"
-}
-```
+1. Open `/api/detect` to check the `apiKeyConfigured` field. It indicates that a key is present.
+2. Upload a speech recording longer than four seconds and select **Check Voice Now**. For audio the browser can convert, ZeroFake sends up to the first 25 seconds as a mono 16 kHz WAV.
+3. Confirm that the result identifies the Aletheia engine. A provider response with HTTP 402 means the Detectif.ai account lacks available credits.
+
+The demo buttons preview fixed scores without submitting audio. Detectif.ai stores uploaded audio for 30 days. See the [Aletheia API documentation](https://platform.detectif.ai/docs/aletheia/).

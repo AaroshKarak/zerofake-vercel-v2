@@ -33,7 +33,7 @@
     <header class="text-center space-y-2">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-xs font-medium text-sky-300">
         <span id="backendDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
-        <span id="backendStatus">Checking secure AI backend...</span>
+        <span id="backendStatus" role="status">Checking detector setup...</span>
       </div>
       <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
         ZeroFake
@@ -45,25 +45,6 @@
 
     <!-- Main Input Card -->
     <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5">
-      <!-- Language Selector -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <label for="languageSelect" class="text-sm font-medium text-slate-300">Spoken Language</label>
-        <select id="languageSelect" class="bg-slate-950 border border-slate-700 text-slate-200 text-sm rounded-xl px-3.5 py-2 focus:outline-none focus:border-sky-400">
-          <option value="Auto-Detect (Indian Vernacular)">Auto-Detect (Indian Languages)</option>
-          <option value="Hindi">Hindi (हिन्दी)</option>
-          <option value="Hinglish">Hinglish (Code-Mixed)</option>
-          <option value="Bengali">Bengali (বাংলা)</option>
-          <option value="Tamil">Tamil (தமிழ்)</option>
-          <option value="Telugu">Telugu (తెలుగు)</option>
-          <option value="Marathi">Marathi (मराठी)</option>
-          <option value="Kannada">Kannada (ಕನ್ನಡ)</option>
-          <option value="Gujarati">Gujarati (ગુજરાતી)</option>
-          <option value="Malayalam">Malayalam (മലയാളം)</option>
-          <option value="Punjabi">Punjabi (ਪੰਜਾਬੀ)</option>
-          <option value="Indian English">Indian English</option>
-        </select>
-      </div>
-
       <!-- Dropzone -->
       <div id="dropZone" class="border-2 border-dashed border-slate-700 hover:border-slate-500 rounded-2xl p-6 text-center transition cursor-pointer bg-slate-950/50">
         <input id="fileInput" type="file" accept="audio/*,.ogg,.m4a,.mp3,.wav,.webm" class="hidden" />
@@ -75,8 +56,10 @@
           </div>
           <p class="text-sm font-semibold text-white">Upload Audio File</p>
           <p class="text-xs text-slate-400">WhatsApp voice notes (.ogg), call recordings (.mp3, .wav, .m4a)</p>
+          <p class="text-xs text-slate-400">Use a clip longer than 4 seconds. ZeroFake checks up to the first 25 seconds when it can convert the clip.</p>
         </div>
       </div>
+      <p class="text-xs text-slate-400">Checking a clip sends it to Detectif.ai for analysis. Detectif.ai keeps uploaded audio for 30 days.</p>
 
       <!-- Live Mic + Quick Tests -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -85,10 +68,10 @@
           <span id="micBtnLabel">Record Mic</span>
         </button>
         <button id="testHumanBtn" type="button" class="px-3 py-2.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/70 text-xs sm:text-sm font-semibold text-emerald-300 transition">
-          Test: Human Sample
+          Demo: Human Result
         </button>
         <button id="testAiBtn" type="button" class="px-3 py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/60 border border-rose-800/70 text-xs sm:text-sm font-semibold text-rose-300 transition">
-          Test: AI Voice Sample
+          Demo: AI Result
         </button>
       </div>
 
@@ -133,55 +116,32 @@
       </div>
     </section>
 
+    <p id="analysisError" role="alert" class="hidden rounded-xl border border-amber-700/70 bg-amber-950/60 p-4 text-sm text-amber-100"></p>
+
     <!-- Loading Indicator -->
     <section id="loadingCard" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-3">
       <div class="w-9 h-9 border-4 border-sky-400 border-t-transparent rounded-full animate-spin mx-auto"></div>
       <p class="text-sm font-semibold text-white">Analyzing voice patterns...</p>
-      <p class="text-xs text-slate-400">Checking speech cadence, breathing, and synthetic artifacts</p>
     </section>
 
     <!-- Result Card -->
     <section id="resultCard" class="hidden rounded-2xl border p-6 shadow-2xl space-y-5 transition-all">
-      <!-- Unmistakable Verdict Header -->
+      <!-- Detector Result -->
       <div class="flex items-center justify-between gap-4">
         <div class="space-y-1">
           <span id="verdictBadge" class="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md">VERDICT</span>
           <h2 id="verdictTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight">HUMAN VOICE</h2>
         </div>
         <div class="text-right">
-          <div id="confidenceValue" class="text-3xl sm:text-4xl font-extrabold tabular-nums">92%</div>
-          <div class="text-xs text-slate-300 opacity-80">Confidence</div>
-        </div>
-      </div>
-
-      <!-- Human vs AI Split Bar -->
-      <div class="space-y-2">
-        <div class="flex justify-between text-xs font-semibold">
-          <span class="text-emerald-300">Human: <span id="humanPct">92%</span></span>
-          <span class="text-rose-300">AI Voice: <span id="aiPct">8%</span></span>
-        </div>
-        <div class="w-full h-3 rounded-full bg-slate-950/80 overflow-hidden flex">
-          <div id="humanBar" class="bg-emerald-500 h-full transition-all duration-500" style="width: 92%"></div>
-          <div id="aiBar" class="bg-rose-500 h-full transition-all duration-500" style="width: 8%"></div>
+          <div id="aiScore" class="text-3xl sm:text-4xl font-extrabold tabular-nums"></div>
+          <div class="text-xs text-slate-300 opacity-80">Synthetic voice score</div>
         </div>
       </div>
 
       <!-- Plain-English Reasons -->
       <div class="bg-slate-950/60 rounded-xl p-4 space-y-2 border border-white/10">
-        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Why we think so</p>
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Analysis details</p>
         <ul id="reasonsList" class="space-y-1.5 text-sm text-slate-200 list-disc pl-5"></ul>
-      </div>
-
-      <!-- Scam Alert (Only visible if scam speech detected) -->
-      <div id="scamBanner" class="hidden rounded-xl bg-amber-950/80 border border-amber-500/60 p-4 flex items-start gap-3">
-        <div class="text-amber-400 text-lg leading-none mt-0.5">&#9888;</div>
-        <div class="space-y-1 text-xs sm:text-sm">
-          <p class="font-bold text-amber-300">Possible Scam Call Alert</p>
-          <p id="scamText" class="text-amber-100/90"></p>
-          <p class="text-amber-200 font-medium pt-0.5">
-            Never share OTP or UPI PIN. Report cyber fraud in India at <strong>1930</strong> or <strong>cybercrime.gov.in</strong>.
-          </p>
-        </div>
       </div>
 
       <!-- Engine Footer -->
@@ -200,7 +160,6 @@
     const els = {
       backendDot: document.getElementById("backendDot"),
       backendStatus: document.getElementById("backendStatus"),
-      languageSelect: document.getElementById("languageSelect"),
       dropZone: document.getElementById("dropZone"),
       fileInput: document.getElementById("fileInput"),
       micBtn: document.getElementById("micBtn"),
@@ -215,24 +174,20 @@
       audioPlayer: document.getElementById("audioPlayer"),
       clearBtn: document.getElementById("clearBtn"),
       analyzeBtn: document.getElementById("analyzeBtn"),
+      analysisError: document.getElementById("analysisError"),
       loadingCard: document.getElementById("loadingCard"),
       resultCard: document.getElementById("resultCard"),
       verdictBadge: document.getElementById("verdictBadge"),
       verdictTitle: document.getElementById("verdictTitle"),
-      confidenceValue: document.getElementById("confidenceValue"),
-      humanPct: document.getElementById("humanPct"),
-      aiPct: document.getElementById("aiPct"),
-      humanBar: document.getElementById("humanBar"),
-      aiBar: document.getElementById("aiBar"),
+      aiScore: document.getElementById("aiScore"),
       reasonsList: document.getElementById("reasonsList"),
-      scamBanner: document.getElementById("scamBanner"),
-      scamText: document.getElementById("scamText"),
       engineTag: document.getElementById("engineTag"),
       checkAnotherBtn: document.getElementById("checkAnotherBtn")
     };
 
+    const MAX_BASE64_LENGTH = 4_400_000;
+
     let currentBlob = null;
-    let currentFileName = "";
     let currentObjectUrl = null;
     let currentPresetHint = null;
     let mediaRecorder = null;
@@ -250,14 +205,14 @@
         const info = await res.json();
         if (info.apiKeyConfigured) {
           els.backendDot.className = "w-2 h-2 rounded-full bg-emerald-400";
-          els.backendStatus.textContent = "Secure Cloud AI Backend Active";
+          els.backendStatus.textContent = "Aletheia configured";
         } else {
           els.backendDot.className = "w-2 h-2 rounded-full bg-amber-400";
-          els.backendStatus.textContent = "Add GEMINI_API_KEY on Vercel (Local fallback active)";
+          els.backendStatus.textContent = "Aletheia setup pending";
         }
       } catch {
         els.backendDot.className = "w-2 h-2 rounded-full bg-amber-400";
-        els.backendStatus.textContent = "Offline / Local Preview Mode";
+        els.backendStatus.textContent = "Live detector unavailable";
       }
     }
     checkBackendHealth();
@@ -266,25 +221,25 @@
     function loadAudioBlob(blob, fileName, presetHint = null) {
       if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
       currentBlob = blob;
-      currentFileName = fileName;
       currentPresetHint = presetHint;
       currentObjectUrl = URL.createObjectURL(blob);
       els.audioPlayer.src = currentObjectUrl;
       els.fileNameLabel.textContent = fileName;
       els.audioPreviewWrap.classList.remove("hidden");
       els.resultCard.classList.add("hidden");
+      els.analysisError.classList.add("hidden");
     }
 
     function resetAll() {
       if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
       currentBlob = null;
-      currentFileName = "";
       currentPresetHint = null;
       els.fileInput.value = "";
       els.audioPlayer.removeAttribute("src");
       els.audioPreviewWrap.classList.add("hidden");
       els.resultCard.classList.add("hidden");
       els.loadingCard.classList.add("hidden");
+      els.analysisError.classList.add("hidden");
     }
 
     // 3. File Upload & Drag-and-Drop
@@ -451,29 +406,33 @@
       runAnalysis();
     });
 
-    // 6. Compress / Downsample Audio to 16kHz Mono WAV (keeps payload < 1 MB for Vercel)
+    // 6. Downsample audio to 16 kHz mono WAV for uploads.
     async function prepareCompactAudio(blob) {
       const arrayBuf = await blob.arrayBuffer();
+      let ctx;
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioCtx();
+        ctx = new AudioCtx();
         const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
-        await ctx.close();
 
         const targetSr = 16000;
         const maxSec = 25;
         const duration = Math.min(decoded.duration, maxSec);
+        if (duration <= 4) {
+          return { error: "Use an audio clip longer than 4 seconds." };
+        }
         const offline = new OfflineAudioContext(1, Math.max(1, Math.floor(duration * targetSr)), targetSr);
         const src = offline.createBufferSource();
         src.buffer = decoded;
         src.connect(offline.destination);
         src.start(0);
         const rendered = await offline.startRendering();
-        const pcm = rendered.getChannelData(0);
-        const wavBlob = encodeWavFromFloat32(pcm, targetSr);
-        return { blob: wavBlob, mimeType: "audio/wav", pcm, sampleRate: targetSr };
+        const wavBlob = encodeWavFromFloat32(rendered.getChannelData(0), targetSr);
+        return { blob: wavBlob, mimeType: "audio/wav" };
       } catch {
-        return { blob, mimeType: blob.type || "audio/wav", pcm: null, sampleRate: 16000 };
+        return { blob, mimeType: blob.type || "application/octet-stream" };
+      } finally {
+        if (ctx) await ctx.close().catch(() => {});
       }
     }
 
@@ -489,144 +448,56 @@
       });
     }
 
-    // 7. Browser Local Acoustic Fallback (used if offline or GEMINI_API_KEY not yet set)
-    function analyzeLocally(pcm, presetHint) {
-      if (presetHint === "human") {
-        return {
-          verdict: "HUMAN",
-          confidence: 91,
-          human_percentage: 91,
-          ai_percentage: 9,
-          reasons: [
-            "Natural pitch drift and syllable timing detected.",
-            "Organic background breath texture matches a live voice.",
-            "No robotic frequency flattening found."
-          ],
-          scam_alert: false,
-          scam_reason: null,
-          engine: "Local Browser Analyzer (Demo / Fallback)"
-        };
-      }
-      if (presetHint === "ai") {
-        return {
-          verdict: "AI",
-          confidence: 94,
-          human_percentage: 6,
-          ai_percentage: 94,
-          reasons: [
-            "Unnaturally flat pitch contour typical of AI voice synthesis.",
-            "Repetitive metallic harmonics detected across speech frames.",
-            "Missing natural breathing pauses between phrases."
-          ],
-          scam_alert: false,
-          scam_reason: null,
-          engine: "Local Browser Analyzer (Demo / Fallback)"
-        };
-      }
-
-      let aiScore = 0.45;
-      const reasons = [];
-
-      if (pcm && pcm.length > 2048) {
-        const frameSize = 512;
-        const energies = [];
-        const zcrs = [];
-        for (let i = 0; i + frameSize < pcm.length; i += frameSize) {
-          let sumSq = 0;
-          let zc = 0;
-          for (let j = 0; j < frameSize; j++) {
-            const v = pcm[i + j];
-            sumSq += v * v;
-            if (j > 0 && ((pcm[i + j - 1] >= 0) !== (v >= 0))) zc++;
-          }
-          energies.push(Math.sqrt(sumSq / frameSize));
-          zcrs.push(zc / frameSize);
-        }
-        const meanE = energies.reduce((a, b) => a + b, 0) / energies.length;
-        const varE = energies.reduce((a, b) => a + (b - meanE) ** 2, 0) / energies.length;
-        const cvE = meanE > 1e-4 ? Math.sqrt(varE) / meanE : 0;
-
-        const meanZ = zcrs.reduce((a, b) => a + b, 0) / zcrs.length;
-        const varZ = zcrs.reduce((a, b) => a + (b - meanZ) ** 2, 0) / zcrs.length;
-        const stdZ = Math.sqrt(varZ);
-
-        if (cvE < 0.42) {
-          aiScore += 0.25;
-          reasons.push("Uniform volume envelope with limited natural speech pauses.");
-        } else {
-          aiScore -= 0.20;
-          reasons.push("Natural rise and fall in speaking volume detected.");
-        }
-
-        if (stdZ < 0.035) {
-          aiScore += 0.20;
-          reasons.push("Over-stabilised tone patterns often seen in synthetic voices.");
-        } else {
-          aiScore -= 0.15;
-          reasons.push("Varied vocal texture consistent with human speech.");
-        }
-      } else {
-        reasons.push("Audio clip was very short; result is an approximate local check.");
-      }
-
-      const aiPct = Math.max(8, Math.min(93, Math.round(aiScore * 100)));
-      const humanPct = 100 - aiPct;
-      const verdict = aiPct >= 60 ? "AI" : aiPct <= 40 ? "HUMAN" : "UNCERTAIN";
-
+    // 7. Local examples show the result layout with fixed scores.
+    function demoResult(type) {
+      const isHumanExample = type === "human";
+      const aiPct = isHumanExample ? 9 : 94;
       return {
-        verdict,
-        confidence: Math.max(humanPct, aiPct),
-        human_percentage: humanPct,
+        verdict: isHumanExample ? "HUMAN" : "AI",
         ai_percentage: aiPct,
-        reasons: reasons.slice(0, 3),
-        scam_alert: false,
-        scam_reason: null,
-        engine: "Local Browser Fallback (Configure GEMINI_API_KEY on Vercel for Cloud AI)"
+        reasons: ["Illustrative result with a generated tone and preset scores."],
+        engine: "Demo preview"
       };
     }
 
-    // 8. Main Analysis Pipeline: Calls Hidden Vercel `/api/detect`, falls back locally if unavailable
+    // 8. Submit recordings to the detection backend.
     async function runAnalysis() {
-      if (!currentBlob) return;
+      const blob = currentBlob;
+      if (!blob) return;
       els.resultCard.classList.add("hidden");
+      els.analysisError.classList.add("hidden");
+      if (currentPresetHint) {
+        renderResult(demoResult(currentPresetHint));
+        return;
+      }
+      if (els.analyzeBtn.disabled) return;
       els.loadingCard.classList.remove("hidden");
       els.analyzeBtn.disabled = true;
 
       try {
-        const prepared = await prepareCompactAudio(currentBlob);
-        let result = null;
-
-        // For synthesized tone demos, run local analyzer directly so judges see predictable Human vs AI demo behaviour even on cloud
-        if (currentPresetHint) {
-          result = analyzeLocally(prepared.pcm, currentPresetHint);
-        } else {
-          try {
-            const audioBase64 = await blobToBase64(prepared.blob);
-            const res = await fetch("/api/detect", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                audioBase64,
-                mimeType: prepared.mimeType,
-                language: els.languageSelect.value
-              })
-            });
-
-            if (res.ok) {
-              result = await res.json();
-            } else {
-              console.warn("Serverless backend returned", res.status);
-            }
-          } catch (err) {
-            console.warn("Serverless backend unreachable, using local fallback:", err);
-          }
-
-          if (!result) {
-            result = analyzeLocally(prepared.pcm, null);
-          }
+        const prepared = await prepareCompactAudio(blob);
+        if (prepared.error) throw new Error(prepared.error);
+        if (4 * Math.ceil(prepared.blob.size / 3) > MAX_BASE64_LENGTH) {
+          throw new Error("This file is too large to upload. Try a shorter clip.");
+        }
+        const audioBase64 = await blobToBase64(prepared.blob);
+        if (currentBlob !== blob) return;
+        const res = await fetch("/api/detect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ audioBase64, mimeType: prepared.mimeType })
+        });
+        const result = await res.json().catch(() => null);
+        if (!res.ok || !result?.verdict) {
+          throw new Error(result?.error || "The voice check failed. Try again.");
         }
 
-        renderResult(result);
+        if (currentBlob === blob) renderResult(result);
+      } catch (err) {
+        if (currentBlob === blob) {
+          els.analysisError.textContent = err.message || "The voice check failed. Try again.";
+          els.analysisError.classList.remove("hidden");
+        }
       } finally {
         els.loadingCard.classList.add("hidden");
         els.analyzeBtn.disabled = false;
@@ -635,42 +506,36 @@
 
     els.analyzeBtn.addEventListener("click", runAnalysis);
 
-    // 9. Render Unmistakable Human / AI Verdict Card
+    // 9. Render the detector's verdict and scores.
     function renderResult(data) {
       const verdict = (data.verdict || "UNCERTAIN").toUpperCase();
-      const humanPct = Math.max(0, Math.min(100, Number(data.human_percentage ?? 50)));
-      const aiPct = Math.max(0, Math.min(100, Number(data.ai_percentage ?? (100 - humanPct))));
-      const confidence = Math.max(50, Math.min(99, Number(data.confidence ?? Math.max(humanPct, aiPct))));
+      const aiPct = data.ai_percentage;
 
       els.resultCard.className = "rounded-2xl border p-6 shadow-2xl space-y-5 transition-all";
       if (verdict === "HUMAN") {
         els.resultCard.classList.add("bg-emerald-950/50", "border-emerald-500/60");
         els.verdictBadge.className = "inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-300";
-        els.verdictBadge.textContent = "VERIFIED REAL";
+        els.verdictBadge.textContent = "LIKELY HUMAN";
         els.verdictTitle.className = "text-2xl sm:text-3xl font-extrabold tracking-tight text-emerald-300";
         els.verdictTitle.textContent = "HUMAN VOICE";
-        els.confidenceValue.className = "text-3xl sm:text-4xl font-extrabold tabular-nums text-emerald-300";
+        els.aiScore.className = "text-3xl sm:text-4xl font-extrabold tabular-nums text-emerald-300";
       } else if (verdict === "AI") {
         els.resultCard.classList.add("bg-rose-950/50", "border-rose-500/60");
         els.verdictBadge.className = "inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-rose-500/20 text-rose-300";
-        els.verdictBadge.textContent = "SYNTHETIC / CLONED";
+        els.verdictBadge.textContent = "LIKELY SYNTHETIC";
         els.verdictTitle.className = "text-2xl sm:text-3xl font-extrabold tracking-tight text-rose-300";
-        els.verdictTitle.textContent = "AI VOICE DETECTED";
-        els.confidenceValue.className = "text-3xl sm:text-4xl font-extrabold tabular-nums text-rose-300";
+        els.verdictTitle.textContent = "AI VOICE";
+        els.aiScore.className = "text-3xl sm:text-4xl font-extrabold tabular-nums text-rose-300";
       } else {
         els.resultCard.classList.add("bg-amber-950/50", "border-amber-500/60");
         els.verdictBadge.className = "inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300";
         els.verdictBadge.textContent = "INCONCLUSIVE";
         els.verdictTitle.className = "text-2xl sm:text-3xl font-extrabold tracking-tight text-amber-300";
         els.verdictTitle.textContent = "UNCERTAIN";
-        els.confidenceValue.className = "text-3xl sm:text-4xl font-extrabold tabular-nums text-amber-300";
+        els.aiScore.className = "text-3xl sm:text-4xl font-extrabold tabular-nums text-amber-300";
       }
 
-      els.confidenceValue.textContent = `${confidence}%`;
-      els.humanPct.textContent = `${humanPct}%`;
-      els.aiPct.textContent = `${aiPct}%`;
-      els.humanBar.style.width = `${humanPct}%`;
-      els.aiBar.style.width = `${aiPct}%`;
+      els.aiScore.textContent = Number.isFinite(aiPct) ? `${aiPct} / 100` : "—";
 
       els.reasonsList.innerHTML = "";
       (data.reasons || []).slice(0, 3).forEach((reason) => {
@@ -679,14 +544,7 @@
         els.reasonsList.appendChild(li);
       });
 
-      if (data.scam_alert) {
-        els.scamText.textContent = data.scam_reason || "Urgent financial or identity-related scam language was detected in this clip.";
-        els.scamBanner.classList.remove("hidden");
-      } else {
-        els.scamBanner.classList.add("hidden");
-      }
-
-      els.engineTag.textContent = `Engine: ${data.engine || "Cloud AI"}`;
+      els.engineTag.textContent = `Engine: ${data.engine || "Aletheia"}`;
       els.resultCard.classList.remove("hidden");
       els.resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }

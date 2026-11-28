@@ -3,7 +3,7 @@
   "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "ZeroFake \u2014 Human vs AI Voice Detector for Indian Languages (Vercel Frontend + Hidden Gemini API Backend + TDD Suite)",
+  "description": "ZeroFake voice deepfake detector powered by Detectif.ai Aletheia",
   "engines": {
     "node": ">=20"
   },
