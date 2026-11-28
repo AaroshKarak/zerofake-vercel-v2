@@ -124,6 +124,13 @@
       <p class="text-sm font-semibold text-white">Analyzing voice patterns...</p>
     </section>
 
+    <section id="languageCard" aria-labelledby="languageHeading" class="hidden rounded-xl border border-slate-800 bg-slate-900 px-4 py-3">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="languageHeading" class="text-sm font-medium text-slate-300">Spoken language</h2>
+        <p id="languageResult" role="status" class="text-sm font-semibold text-sky-300"></p>
+      </div>
+    </section>
+
     <!-- Result Card -->
     <section id="resultCard" class="hidden rounded-2xl border p-6 shadow-2xl space-y-5 transition-all">
       <!-- Detector Result -->
@@ -176,6 +183,8 @@
       analyzeBtn: document.getElementById("analyzeBtn"),
       analysisError: document.getElementById("analysisError"),
       loadingCard: document.getElementById("loadingCard"),
+      languageCard: document.getElementById("languageCard"),
+      languageResult: document.getElementById("languageResult"),
       resultCard: document.getElementById("resultCard"),
       verdictBadge: document.getElementById("verdictBadge"),
       verdictTitle: document.getElementById("verdictTitle"),
@@ -190,6 +199,7 @@
     let currentBlob = null;
     let currentObjectUrl = null;
     let currentPresetHint = null;
+    let currentLanguageCheck = null;
     let mediaRecorder = null;
     let mediaStream = null;
     let recChunks = [];
@@ -217,6 +227,17 @@
     }
     checkBackendHealth();
 
+    function renderDetectedLanguage(label, check = currentLanguageCheck) {
+      if (check !== currentLanguageCheck) return;
+      els.languageCard.classList.toggle("hidden", !label);
+      els.languageResult.textContent = label || "";
+    }
+
+    function resetDetectedLanguage() {
+      currentLanguageCheck = null;
+      renderDetectedLanguage(null);
+    }
+
     // 2. Audio Loading Helper
     function loadAudioBlob(blob, fileName, presetHint = null) {
       if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
@@ -228,6 +249,7 @@
       els.audioPreviewWrap.classList.remove("hidden");
       els.resultCard.classList.add("hidden");
       els.analysisError.classList.add("hidden");
+      resetDetectedLanguage();
     }
 
     function resetAll() {
@@ -240,6 +262,7 @@
       els.resultCard.classList.add("hidden");
       els.loadingCard.classList.add("hidden");
       els.analysisError.classList.add("hidden");
+      resetDetectedLanguage();
     }
 
     // 3. File Upload & Drag-and-Drop
@@ -285,6 +308,7 @@
         mediaRecorder.start();
         els.micPanel.classList.remove("hidden");
         els.resultCard.classList.add("hidden");
+        resetDetectedLanguage();
 
         // Timer
         const startTime = Date.now();
@@ -463,23 +487,35 @@
     // 8. Submit recordings to the detection backend.
     async function runAnalysis() {
       const blob = currentBlob;
-      if (!blob) return;
+      if (!blob || (els.analyzeBtn.disabled && !currentPresetHint)) return;
       els.resultCard.classList.add("hidden");
       els.analysisError.classList.add("hidden");
+      const languageCheck = Symbol();
+      currentLanguageCheck = languageCheck;
       if (currentPresetHint) {
+        renderDetectedLanguage("Unavailable", languageCheck);
         renderResult(demoResult(currentPresetHint));
         return;
       }
-      if (els.analyzeBtn.disabled) return;
+      renderDetectedLanguage("Detecting…", languageCheck);
       els.loadingCard.classList.remove("hidden");
       els.analyzeBtn.disabled = true;
 
+      let languageStarted = false;
       try {
         const prepared = await prepareCompactAudio(blob);
+        if (currentBlob !== blob) return;
         if (prepared.error) throw new Error(prepared.error);
         if (4 * Math.ceil(prepared.blob.size / 3) > MAX_BASE64_LENGTH) {
           throw new Error("This file is too large to upload. Try a shorter clip.");
         }
+
+        languageStarted = true;
+        import("/language-detection.js")
+          .then(({ detectSpokenLanguage }) => detectSpokenLanguage(prepared.blob))
+          .then(label => renderDetectedLanguage(label || "Unavailable", languageCheck))
+          .catch(() => renderDetectedLanguage("Unavailable", languageCheck));
+
         const audioBase64 = await blobToBase64(prepared.blob);
         if (currentBlob !== blob) return;
         const res = await fetch("/api/detect", {
@@ -494,6 +530,7 @@
 
         if (currentBlob === blob) renderResult(result);
       } catch (err) {
+        if (!languageStarted) renderDetectedLanguage("Unavailable", languageCheck);
         if (currentBlob === blob) {
           els.analysisError.textContent = err.message || "The voice check failed. Try again.";
           els.analysisError.classList.remove("hidden");

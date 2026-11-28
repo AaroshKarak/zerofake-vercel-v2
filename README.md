@@ -2,6 +2,8 @@
 
 ZeroFake analyzes voice notes, call recordings, and microphone clips for synthetic speech. Its Vercel function sends audio to the Detectif.ai Aletheia API and returns a verdict and synthetic voice score.
 
+The page also estimates the spoken language locally in the browser with [SpeechBrain VoxLingua107](https://huggingface.co/speechbrain/lang-id-voxlingua107-ecapa) and an [ONNX conversion](https://huggingface.co/krut42/voice-lid-ecapa-voxlingua107). The first language check downloads the model and runtime. Low-confidence clips show **Unavailable**. This step uses no Detectif.ai credits.
+
 ## Configure the API
 
 Create an API key with the `deepfake:detect` scope in the [Detectif.ai dashboard](https://platform.detectif.ai/). Save it as `DETECTIF_API_KEY` in the Vercel project's **Environment Variables** settings. Add it to **Production** for the public site and to **Preview** if you want audio checks on preview deployments. Redeploy after updating the variable.
