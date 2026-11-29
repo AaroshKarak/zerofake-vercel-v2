@@ -2,6 +2,9 @@
   "functions": {
     "api/detect.js": {
       "maxDuration": 30
+    },
+    "api/transcribe.js": {
+      "maxDuration": 20
     }
   }
 }

@@ -1,27 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { parseAudioUpload } from "../lib/audio-upload.js";
 
 const ENDPOINT = "https://platform.detectif.ai/v1/deepfake/detect";
-const MAX_BASE64_LENGTH = 4_400_000; // Leaves room for JSON within Vercel's request limit
 const MODEL = "aletheia";
-const AUDIO_EXTENSIONS = new Map([
-  ["audio/wav", "wav"],
-  ["audio/wave", "wav"],
-  ["audio/x-wav", "wav"],
-  ["audio/mpeg", "mp3"],
-  ["audio/mp3", "mp3"],
-  ["audio/mp4", "m4a"],
-  ["audio/x-m4a", "m4a"],
-  ["audio/aac", "aac"],
-  ["audio/ogg", "ogg"],
-  ["application/ogg", "ogg"],
-  ["audio/opus", "opus"],
-  ["audio/webm", "webm"],
-  ["video/webm", "webm"],
-  ["audio/flac", "flac"],
-  ["audio/x-flac", "flac"],
-  ["audio/aiff", "aiff"],
-  ["audio/x-aiff", "aiff"]
-]);
 
 function normalizeResult(result) {
   const { verdict, score, segments } = result ?? {};
@@ -71,35 +52,11 @@ export function createDetectHandler({ fetchImpl = globalThis.fetch, env = proces
       return res.status(503).json({ error: "DETECTIF_API_KEY is not configured in Vercel." });
     }
 
-    let body = req.body;
-    if (typeof body === "string") {
-      try {
-        body = JSON.parse(body);
-      } catch {
-        return res.status(400).json({ error: "Invalid JSON request body." });
-      }
-    }
+    const upload = parseAudioUpload(req.body);
+    if (upload.error) return res.status(upload.status).json({ error: upload.error });
 
-    const { audioBase64, mimeType } = body ?? {};
-    if (typeof audioBase64 !== "string" || !audioBase64.trim()) {
-      return res.status(400).json({ error: "Missing base64 audio payload." });
-    }
-    if (audioBase64.length > MAX_BASE64_LENGTH) {
-      return res.status(413).json({ error: "Audio clip is too large for this upload." });
-    }
-
-    const encoded = audioBase64.trim();
-    const audio = Buffer.from(encoded, "base64");
-    const canonical = audio.toString("base64");
-    if (!audio.length || (encoded !== canonical && encoded !== canonical.replace(/=+$/, ""))) {
-      return res.status(400).json({ error: "Invalid base64 audio payload." });
-    }
-
-    const type = typeof mimeType === "string" ? mimeType.split(";")[0].trim().toLowerCase() : "";
-    const extension = AUDIO_EXTENSIONS.get(type);
     const form = new FormData();
-    form.append("file", new Blob([audio], { type: extension ? type : "application/octet-stream" }),
-      extension ? `recording.${extension}` : "recording");
+    form.append("file", upload.file, upload.filename);
 
     let upstream;
     let data;

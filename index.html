@@ -280,7 +280,7 @@
               <button id="testAiBtn" type="button" class="demo-button synthetic"><svg class="icon" aria-hidden="true"><use href="#wave-icon"/></svg>AI Voice</button>
             </div>
           </section>
-          <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#info-icon"/></svg><span>Voice checks send audio to Detectif.ai. Detectif.ai keeps uploaded audio for 30 days.</span></p>
+          <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#info-icon"/></svg><span>Voice checks send audio to Detectif.ai, which keeps uploaded audio for 30 days. Clips may also be sent to Groq to create the English transcript.</span></p>
         </div>
 
         <section id="resultPanel" class="card results" aria-labelledby="resultHeading">
@@ -323,7 +323,7 @@
         <h2 id="howHeading" class="section-title">How it works</h2>
         <div class="how-grid">
           <div><h3>Add a clip</h3><p>Upload a recording or record a few seconds of speech with your microphone.</p></div>
-          <div><h3>Run the check</h3><p>Aletheia checks for synthetic speech. Your browser detects the language and turns the speech into English text. The first transcript downloads a speech model.</p></div>
+          <div><h3>Run the check</h3><p>Aletheia checks for synthetic speech. Your browser detects the language. The English transcript uses Groq when available, with browser transcription as a fallback.</p></div>
           <div><h3>Read the result</h3><p>See whether the voice sounds human or synthetic. Treat the result as an estimate.</p></div>
         </div>
       </div>
@@ -436,11 +436,6 @@
       els.resultEmpty.classList.remove("hidden");
       els.analysisError.classList.add("hidden");
       resetDetectedLanguage();
-      if (!presetHint && !navigator.connection?.saveData && !["slow-2g", "2g"].includes(navigator.connection?.effectiveType)) {
-        import("/transcription.js").then(({ preloadTranscription }) => {
-          if (currentBlob === blob) preloadTranscription();
-        }).catch(() => {}); // A formal scan can retry loading the model.
-      }
     }
 
     function resetAll() {
@@ -678,6 +673,32 @@
       };
     }
 
+    async function runTranscription(request, prepared, languageResult, check) {
+      let text;
+      try {
+        const response = await fetch("/api/transcribe", request);
+        if (response.ok) {
+          const result = await response.json();
+          if (typeof result?.text === "string") text = result.text.trim();
+        }
+      } catch {
+        // A browser transcript is available if the cloud request fails.
+      }
+      if (check !== currentLanguageCheck) return;
+
+      if (!text) {
+        renderTranscript(null, "Transcribing on this device… The first run may need to download a speech model.", check);
+        try {
+          const { transcribeAudio } = await import("/transcription.js");
+          if (check !== currentLanguageCheck) return;
+          text = await transcribeAudio(prepared.blob, prepared.languageSamples?.slice(), languageResult);
+        } catch (error) {
+          console.warn("ZeroFake transcription:", error);
+        }
+      }
+      renderTranscript(text, text ? null : "Transcript unavailable.", check);
+    }
+
     // 8. Submit recordings to the detection backend.
     async function runAnalysis() {
       const blob = currentBlob;
@@ -693,7 +714,7 @@
         return;
       }
       renderDetectedLanguage("Detecting…", languageCheck);
-      renderTranscript(null, "Creating the English transcript… The first run may take longer.", languageCheck);
+      renderTranscript(null, "Creating the English transcript…", languageCheck);
       els.loadingCard.classList.remove("hidden");
       els.analyzeBtn.disabled = true;
 
@@ -708,11 +729,12 @@
 
         const audioBase64 = await blobToBase64(prepared.blob);
         if (currentBlob !== blob) return;
-        const response = fetch("/api/detect", {
+        const request = {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ audioBase64, mimeType: prepared.mimeType })
-        });
+        };
+        const response = fetch("/api/detect", request);
 
         browserAnalysisStarted = true;
         const languageResult = import("/language-detection.js")
@@ -727,13 +749,7 @@
             return null;
           });
 
-        import("/transcription.js")
-          .then(({ transcribeAudio }) => transcribeAudio(prepared.blob, prepared.languageSamples?.slice(), languageResult))
-          .then(text => renderTranscript(text, text ? null : "Transcript unavailable.", languageCheck))
-          .catch(error => {
-            console.warn("ZeroFake transcription:", error);
-            renderTranscript(null, "Transcript unavailable.", languageCheck);
-          });
+        void runTranscription(request, prepared, languageResult, languageCheck);
 
         const res = await response;
         const result = await res.json().catch(() => null);
