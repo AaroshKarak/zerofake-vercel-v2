@@ -137,12 +137,9 @@
     .result { --result: var(--warning); --result-bg: #fffaed; --result-border: #f0dfbb; padding-top: 14px; }
     .result.human { --result: var(--good); --result-bg: #eff8f3; --result-border: #c9e5d5; }
     .result.synthetic { --result: var(--danger); --result-bg: #fff2f3; --result-border: #f3d5da; }
-    .verdict-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; background: var(--result-bg); border: 1px solid var(--result-border); border-radius: 13px; padding: 15px 12px; color: var(--result); }
+    .verdict-row { background: var(--result-bg); border: 1px solid var(--result-border); border-radius: 13px; padding: 15px 12px; color: var(--result); }
     .verdict-badge { display: block; margin-bottom: 2px; font-weight: 800; font-size: .7rem; letter-spacing: .055em; }
     .verdict-title { margin: 0; font: 800 clamp(1.15rem, 2.5vw, 1.6rem)/1.15 Manrope, Inter, system-ui, sans-serif; letter-spacing: -.035em; }
-    .score { text-align: right; }
-    .score strong { display: block; font-size: clamp(1.04rem, 2.1vw, 1.36rem); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .score span { display: block; font-size: .67rem; color: var(--muted); }
     .details { margin-top: 14px; padding: 13px 12px; border: 1px solid var(--subtle); border-radius: 12px; }
     .details p { font-size: .79rem; font-weight: 750; }
     .details ul { margin: 6px 0 0; padding-left: 17px; color: var(--muted); font-size: .8rem; }
@@ -302,7 +299,6 @@
           <div id="resultCard" class="result hidden">
             <div class="verdict-row">
               <div><span id="verdictBadge" class="verdict-badge"></span><h4 id="verdictTitle" class="verdict-title"></h4></div>
-              <div class="score"><strong id="aiScore"></strong><span>Synthetic voice score</span></div>
             </div>
             <div class="details">
               <p>Analysis details</p>
@@ -328,7 +324,7 @@
         <div class="how-grid">
           <div><h3>Add a clip</h3><p>Upload a recording or record a few seconds of speech with your microphone.</p></div>
           <div><h3>Run the check</h3><p>Aletheia checks for synthetic speech. Your browser detects the language and turns the speech into English text. The first transcript downloads a speech model.</p></div>
-          <div><h3>Read the result</h3><p>Higher scores indicate more signs of synthetic speech. Treat the result as an estimate.</p></div>
+          <div><h3>Read the result</h3><p>See whether the voice sounds human or synthetic. Treat the result as an estimate.</p></div>
         </div>
       </div>
     </section>
@@ -366,7 +362,6 @@
       resultCard: document.getElementById("resultCard"),
       verdictBadge: document.getElementById("verdictBadge"),
       verdictTitle: document.getElementById("verdictTitle"),
-      aiScore: document.getElementById("aiScore"),
       reasonsList: document.getElementById("reasonsList"),
       engineTag: document.getElementById("engineTag"),
       checkAnotherBtn: document.getElementById("checkAnotherBtn")
@@ -668,14 +663,12 @@
       });
     }
 
-    // 7. Local examples show the result layout with fixed scores.
+    // 7. Local examples show how verdicts are displayed.
     function demoResult(type) {
       const isHumanExample = type === "human";
-      const aiPct = isHumanExample ? 9 : 94;
       return {
         verdict: isHumanExample ? "HUMAN" : "AI",
-        ai_percentage: aiPct,
-        reasons: ["Illustrative result with a generated tone and preset scores."],
+        reasons: ["This demo uses a generated tone and an example verdict."],
         engine: "Demo preview"
       };
     }
@@ -761,10 +754,9 @@
 
     els.analyzeBtn.addEventListener("click", runAnalysis);
 
-    // 9. Render the detector's verdict and scores.
+    // 9. Render the detector's verdict.
     function renderResult(data) {
       const verdict = (data.verdict || "UNCERTAIN").toUpperCase();
-      const aiPct = data.ai_percentage;
 
       els.resultCard.classList.remove("human", "synthetic");
       if (verdict === "HUMAN") {
@@ -779,8 +771,6 @@
         els.verdictBadge.textContent = "INCONCLUSIVE";
         els.verdictTitle.textContent = "UNCERTAIN";
       }
-
-      els.aiScore.textContent = Number.isFinite(aiPct) ? `${aiPct} / 100` : "—";
 
       els.reasonsList.innerHTML = "";
       (data.reasons || []).slice(0, 3).forEach((reason) => {
