@@ -370,6 +370,7 @@
     const MAX_BASE64_LENGTH = 4_400_000;
 
     let currentBlob = null;
+    let currentAudioPreparation = null;
     let currentObjectUrl = null;
     let currentPresetHint = null;
     let currentLanguageCheck = null;
@@ -425,6 +426,7 @@
     function loadAudioBlob(blob, fileName, presetHint = null) {
       if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
       currentBlob = blob;
+      currentAudioPreparation = presetHint ? null : prepareCompactAudio(blob);
       currentPresetHint = presetHint;
       currentObjectUrl = URL.createObjectURL(blob);
       els.audioPlayer.src = currentObjectUrl;
@@ -444,6 +446,7 @@
     function resetAll() {
       if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
       currentBlob = null;
+      currentAudioPreparation = null;
       currentPresetHint = null;
       els.fileInput.value = "";
       els.audioPlayer.removeAttribute("src");
@@ -627,32 +630,29 @@
 
     // 6. Downsample audio to 16 kHz mono WAV for uploads.
     async function prepareCompactAudio(blob) {
-      const arrayBuf = await blob.arrayBuffer();
-      let ctx;
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        ctx = new AudioCtx();
-        const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
-
-        const targetSr = 16000;
-        const maxSec = 25;
-        const duration = Math.min(decoded.duration, maxSec);
-        if (duration <= 4) {
+        const targetSr = 16_000;
+        const decoder = new OfflineAudioContext(1, 1, targetSr);
+        const decoded = await decoder.decodeAudioData(await blob.arrayBuffer());
+        const length = Math.min(decoded.length, 25 * targetSr);
+        if (length <= 4 * targetSr) {
           return { error: "Use an audio clip longer than 4 seconds." };
         }
-        const offline = new OfflineAudioContext(1, Math.max(1, Math.floor(duration * targetSr)), targetSr);
-        const src = offline.createBufferSource();
-        src.buffer = decoded;
-        src.connect(offline.destination);
-        src.start(0);
-        const rendered = await offline.startRendering();
-        const samples = rendered.getChannelData(0);
+
+        let samples = decoded.getChannelData(0).slice(0, length);
+        if (decoded.numberOfChannels > 1) {
+          const offline = new OfflineAudioContext(1, length, targetSr);
+          const source = offline.createBufferSource();
+          source.buffer = decoded;
+          source.connect(offline.destination);
+          source.start(0);
+          samples = (await offline.startRendering()).getChannelData(0);
+        }
+
         const wavBlob = encodeWavFromFloat32(samples, targetSr);
-        return { blob: wavBlob, mimeType: "audio/wav", languageSamples: new Float32Array(samples) };
+        return { blob: wavBlob, mimeType: "audio/wav", languageSamples: samples };
       } catch {
         return { blob, mimeType: blob.type || "application/octet-stream" };
-      } finally {
-        if (ctx) await ctx.close().catch(() => {});
       }
     }
 
@@ -699,17 +699,24 @@
 
       let browserAnalysisStarted = false;
       try {
-        const prepared = await prepareCompactAudio(blob);
+        const prepared = await currentAudioPreparation;
         if (currentBlob !== blob) return;
         if (prepared.error) throw new Error(prepared.error);
         if (4 * Math.ceil(prepared.blob.size / 3) > MAX_BASE64_LENGTH) {
           throw new Error("This file is too large to upload. Try a shorter clip.");
         }
 
-        const transcriptSamples = prepared.languageSamples?.slice();
+        const audioBase64 = await blobToBase64(prepared.blob);
+        if (currentBlob !== blob) return;
+        const response = fetch("/api/detect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ audioBase64, mimeType: prepared.mimeType })
+        });
+
         browserAnalysisStarted = true;
         const languageResult = import("/language-detection.js")
-          .then(({ detectSpokenLanguage }) => detectSpokenLanguage(prepared.blob, prepared.languageSamples))
+          .then(({ detectSpokenLanguage }) => detectSpokenLanguage(prepared.blob, prepared.languageSamples?.slice()))
           .then(label => {
             renderDetectedLanguage(label || "Unavailable", languageCheck);
             return label;
@@ -721,20 +728,14 @@
           });
 
         import("/transcription.js")
-          .then(({ transcribeAudio }) => transcribeAudio(prepared.blob, transcriptSamples, languageResult))
+          .then(({ transcribeAudio }) => transcribeAudio(prepared.blob, prepared.languageSamples?.slice(), languageResult))
           .then(text => renderTranscript(text, text ? null : "Transcript unavailable.", languageCheck))
           .catch(error => {
             console.warn("ZeroFake transcription:", error);
             renderTranscript(null, "Transcript unavailable.", languageCheck);
           });
 
-        const audioBase64 = await blobToBase64(prepared.blob);
-        if (currentBlob !== blob) return;
-        const res = await fetch("/api/detect", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ audioBase64, mimeType: prepared.mimeType })
-        });
+        const res = await response;
         const result = await res.json().catch(() => null);
         if (!res.ok || !result?.verdict) {
           throw new Error(result?.error || "The voice check failed. Try again.");
