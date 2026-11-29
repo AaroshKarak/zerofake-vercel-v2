@@ -34,6 +34,10 @@ function getWorker() {
   return worker;
 }
 
+export function preloadTranscription() {
+  getWorker().postMessage({ preload: true });
+}
+
 export async function transcribeAudio(blob, preparedSamples, languageResult) {
   let samples = preparedSamples;
   if (!samples) {
@@ -50,7 +54,7 @@ export async function transcribeAudio(blob, preparedSamples, languageResult) {
   if (meanSquare < 0.000001) return null;
 
   const transcriptionWorker = getWorker();
-  if (languageResult) transcriptionWorker.postMessage({ preload: true });
+  if (languageResult) preloadTranscription();
   const language = await languageResult;
   if (worker !== transcriptionWorker) return null;
   return new Promise(resolve => {

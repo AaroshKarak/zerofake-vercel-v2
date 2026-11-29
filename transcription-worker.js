@@ -6,10 +6,11 @@ let queue = Promise.resolve();
 async function loadModel() {
   const { env, pipeline } = await import(TRANSFORMERS_URL);
   env.allowLocalModels = false;
+  env.useBrowserCache = true;
   env.backends.onnx.wasm.numThreads = 1;
   return pipeline("automatic-speech-recognition", "onnx-community/whisper-small", {
     device: "wasm",
-    dtype: "q4"
+    dtype: "q8"
   }).catch(() => pipeline("automatic-speech-recognition", "Xenova/whisper-base", {
     device: "wasm",
     dtype: "q8"
@@ -26,7 +27,7 @@ function getModel() {
 
 async function transcribe(samples, language) {
   const recognize = await getModel();
-  const options = { task: "translate", max_new_tokens: 256 };
+  const options = { task: language === "English" ? "transcribe" : "translate", max_new_tokens: 256 };
   let result;
   if (language) {
     try {

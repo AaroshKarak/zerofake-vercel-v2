@@ -434,6 +434,11 @@
       els.resultEmpty.classList.remove("hidden");
       els.analysisError.classList.add("hidden");
       resetDetectedLanguage();
+      if (!presetHint && !navigator.connection?.saveData && !["slow-2g", "2g"].includes(navigator.connection?.effectiveType)) {
+        import("/transcription.js").then(({ preloadTranscription }) => {
+          if (currentBlob === blob) preloadTranscription();
+        }).catch(() => {}); // A formal scan can retry loading the model.
+      }
     }
 
     function resetAll() {
