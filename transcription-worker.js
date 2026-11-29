@@ -7,10 +7,13 @@ async function loadModel() {
   const { env, pipeline } = await import(TRANSFORMERS_URL);
   env.allowLocalModels = false;
   env.backends.onnx.wasm.numThreads = 1;
-  return pipeline("automatic-speech-recognition", "Xenova/whisper-base", {
+  return pipeline("automatic-speech-recognition", "onnx-community/whisper-small", {
+    device: "wasm",
+    dtype: "q4"
+  }).catch(() => pipeline("automatic-speech-recognition", "Xenova/whisper-base", {
     device: "wasm",
     dtype: "q8"
-  });
+  }));
 }
 
 function getModel() {
