@@ -130,6 +130,10 @@
     .language { margin-top: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 5px 12px; padding: 11px 12px; border: 1px solid var(--subtle); border-radius: 12px; background: #f7f9fd; font-size: .84rem; }
     .language h4 { margin: 0; color: var(--muted); font-size: inherit; font-weight: 650; }
     .language p { font-weight: 750; }
+    .transcript { margin-top: 14px; padding: 13px 12px; border: 1px solid var(--subtle); border-radius: 12px; background: #f7f9fd; }
+    .transcript h4 { margin: 0 0 5px; font-size: .84rem; font-weight: 750; }
+    .transcript-status { color: var(--muted); font-size: .8rem; }
+    .transcript-text { font-size: .88rem; white-space: pre-wrap; overflow-wrap: anywhere; }
     .result { --result: var(--warning); --result-bg: #fffaed; --result-border: #f0dfbb; padding-top: 14px; }
     .result.human { --result: var(--good); --result-bg: #eff8f3; --result-border: #c9e5d5; }
     .result.synthetic { --result: var(--danger); --result-bg: #fff2f3; --result-border: #f3d5da; }
@@ -216,7 +220,7 @@
       <div class="wrap hero-inner">
         <div>
           <h1>Does that voice sound <span>real or fake?</span></h1>
-          <p class="hero-copy">Upload a voice note or record with your microphone. ZeroFake checks for synthetic speech and can identify the spoken language.</p>
+          <p class="hero-copy">Upload a voice note or record with your microphone. ZeroFake checks for synthetic speech and can identify the language and transcribe the clip.</p>
           <div class="hero-actions">
             <a href="#check-voice" class="button primary">Check a Voice <svg class="icon" aria-hidden="true"><use href="#arrow-icon"/></svg></a>
             <a href="#how-it-works" class="button secondary">How It Works</a>
@@ -309,6 +313,11 @@
               <button id="checkAnotherBtn" type="button" class="text-button">Check another clip</button>
             </div>
           </div>
+          <section id="transcriptCard" aria-labelledby="transcriptHeading" class="transcript hidden">
+            <h4 id="transcriptHeading">Transcript</h4>
+            <p id="transcriptStatus" role="status" class="transcript-status"></p>
+            <p id="transcriptText" dir="auto" class="transcript-text hidden"></p>
+          </section>
         </section>
       </div>
     </section>
@@ -318,7 +327,7 @@
         <h2 id="howHeading" class="section-title">How it works</h2>
         <div class="how-grid">
           <div><h3>Add a clip</h3><p>Upload a recording or record a few seconds of speech with your microphone.</p></div>
-          <div><h3>Run the check</h3><p>Aletheia analyzes the audio for synthetic speech. Your browser checks the spoken language.</p></div>
+          <div><h3>Run the check</h3><p>Aletheia checks for synthetic speech. Your browser detects the language and transcribes the audio. The first transcription downloads a speech model.</p></div>
           <div><h3>Read the result</h3><p>Higher scores indicate more signs of synthetic speech. Treat the result as an estimate.</p></div>
         </div>
       </div>
@@ -351,6 +360,9 @@
       resultEmpty: document.getElementById("resultEmpty"),
       languageCard: document.getElementById("languageCard"),
       languageResult: document.getElementById("languageResult"),
+      transcriptCard: document.getElementById("transcriptCard"),
+      transcriptStatus: document.getElementById("transcriptStatus"),
+      transcriptText: document.getElementById("transcriptText"),
       resultCard: document.getElementById("resultCard"),
       verdictBadge: document.getElementById("verdictBadge"),
       verdictTitle: document.getElementById("verdictTitle"),
@@ -399,9 +411,19 @@
       els.languageResult.textContent = label || "";
     }
 
+    function renderTranscript(text, status, check = currentLanguageCheck) {
+      if (check !== currentLanguageCheck) return;
+      els.transcriptCard.classList.toggle("hidden", !text && !status);
+      els.transcriptStatus.textContent = status || "";
+      els.transcriptStatus.classList.toggle("hidden", !status);
+      els.transcriptText.textContent = text || "";
+      els.transcriptText.classList.toggle("hidden", !text);
+    }
+
     function resetDetectedLanguage() {
       currentLanguageCheck = null;
       renderDetectedLanguage(null);
+      renderTranscript(null, null);
     }
 
     // 2. Audio Loading Helper
@@ -673,10 +695,11 @@
         return;
       }
       renderDetectedLanguage("Detecting…", languageCheck);
+      renderTranscript(null, "Transcribing…", languageCheck);
       els.loadingCard.classList.remove("hidden");
       els.analyzeBtn.disabled = true;
 
-      let languageStarted = false;
+      let browserAnalysisStarted = false;
       try {
         const prepared = await prepareCompactAudio(blob);
         if (currentBlob !== blob) return;
@@ -685,13 +708,26 @@
           throw new Error("This file is too large to upload. Try a shorter clip.");
         }
 
-        languageStarted = true;
-        import("/language-detection.js")
+        const transcriptSamples = prepared.languageSamples?.slice();
+        browserAnalysisStarted = true;
+        const languageResult = import("/language-detection.js")
           .then(({ detectSpokenLanguage }) => detectSpokenLanguage(prepared.blob, prepared.languageSamples))
-          .then(label => renderDetectedLanguage(label || "Unavailable", languageCheck))
+          .then(label => {
+            renderDetectedLanguage(label || "Unavailable", languageCheck);
+            return label;
+          })
           .catch(error => {
             console.warn("ZeroFake language detection:", error);
             renderDetectedLanguage("Unavailable", languageCheck);
+            return null;
+          });
+
+        import("/transcription.js")
+          .then(({ transcribeAudio }) => transcribeAudio(prepared.blob, transcriptSamples, languageResult))
+          .then(text => renderTranscript(text, text ? null : "Transcript unavailable.", languageCheck))
+          .catch(error => {
+            console.warn("ZeroFake transcription:", error);
+            renderTranscript(null, "Transcript unavailable.", languageCheck);
           });
 
         const audioBase64 = await blobToBase64(prepared.blob);
@@ -708,7 +744,10 @@
 
         if (currentBlob === blob) renderResult(result);
       } catch (err) {
-        if (!languageStarted) renderDetectedLanguage("Unavailable", languageCheck);
+        if (!browserAnalysisStarted) {
+          renderDetectedLanguage("Unavailable", languageCheck);
+          renderTranscript(null, "Transcript unavailable.", languageCheck);
+        }
         if (currentBlob === blob) {
           els.analysisError.textContent = err.message || "The voice check failed. Try again.";
           els.analysisError.classList.remove("hidden");
