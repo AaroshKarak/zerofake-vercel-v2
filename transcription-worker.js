@@ -23,7 +23,7 @@ function getModel() {
 
 async function transcribe(samples, language) {
   const recognize = await getModel();
-  const options = { task: "transcribe", max_new_tokens: 256 };
+  const options = { task: "translate", max_new_tokens: 256 };
   let result;
   if (language) {
     try {
